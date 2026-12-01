@@ -1,0 +1,47 @@
+{
+  "color-space-for-untagged-svg-colors" : "display-p3",
+  "fill" : {
+    "solid" : "srgb:0.00000,0.69810,0.69020,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "image_unspecified_unspecified_template 8.svg",
+          "name" : "image_unspecified_unspecified_template 8"
+        }
+      ],
+      "name" : "ScriptI",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "image_unspecified_unspecified_template.svg",
+          "name" : "image_unspecified_unspecified_template"
+        }
+      ],
+      "name" : "wrench",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
