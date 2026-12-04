@@ -58,6 +58,21 @@ final class ServicesManagerViewModel: ObservableObject {
             }
         }
     }
+    
+    func editSelected() {
+        let automatorURL = URL(fileURLWithPath: "/System/Applications/Automator.app")
+
+        // カスタムアイコンを外せたものだけを開く
+        let urls = selectedItems.map(\.url).filter {
+            NSWorkspace.shared.setIcon(nil, forFile: $0.path, options: [])
+        }
+        guard !urls.isEmpty else { return }
+
+        NSWorkspace.shared.open(urls,
+                                withApplicationAt: automatorURL,
+                                configuration: NSWorkspace.OpenConfiguration())
+        reload()
+    }
 
     func reload() {
         ensureDirectoriesExist()
@@ -112,6 +127,16 @@ final class ServicesManagerViewModel: ObservableObject {
         reload()
     }
 
+    func updateSelected() {
+        let targets = selectedItems
+        guard !targets.isEmpty else { return }
+
+        for item in targets {
+            updateWorkflowPresentation(for: item.url)
+        }
+        reload()
+    }
+
     func openServicesFolder() {
         ensureDirectoriesExist()
         NSWorkspace.shared.open(activeDirURL)
@@ -119,6 +144,62 @@ final class ServicesManagerViewModel: ObservableObject {
 
     private var selectedItems: [WorkflowItem] {
         items.filter { selection.contains($0.id) }
+    }
+
+    private func updateWorkflowPresentation(for workflowURL: URL) {
+        let quickLookDirURL = workflowURL.appendingPathComponent("Contents/QuickLook", isDirectory: true)
+        let thumbnailURL = quickLookDirURL.appendingPathComponent("Thumbnail.png")
+        let previewURL = quickLookDirURL.appendingPathComponent("Preview.png")
+
+        // 1. Thumbnail があれば Preview にコピー(return しない)
+        if fileManager.fileExists(atPath: thumbnailURL.path) {
+            do {
+                if fileManager.fileExists(atPath: previewURL.path) {
+                    try fileManager.removeItem(at: previewURL)
+                }
+                try fileManager.copyItem(at: thumbnailURL, to: previewURL)
+            } catch {
+                print("Preview コピー失敗: \(error)")
+            }
+        }
+
+        // 2. アイコン元画像: Thumbnail を優先し、無ければ workflowCustomImage
+        guard let image = NSImage(contentsOf: thumbnailURL)
+                ?? loadWorkflowCustomImage(for: workflowURL) else {
+            print("アイコン元画像なし: \(workflowURL.lastPathComponent)")
+            return
+        }
+
+        // 3. フォルダアイコンを設定し、結果を確認
+        let ok = NSWorkspace.shared.setIcon(image, forFile: workflowURL.path, options: [])
+        print("setIcon \(ok ? "成功" : "失敗"): \(workflowURL.path)")
+    }
+
+    private func loadWorkflowCustomImage(for workflowURL: URL) -> NSImage? {
+        let resourcesDirURL = workflowURL.appendingPathComponent("Contents/Resources", isDirectory: true)
+        let imageExtensions: Set<String> = [
+            "icns", "png", "tiff", "tif", "jpg", "jpeg", "gif", "bmp", "webp", "heic"
+        ]
+
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: resourcesDirURL,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+
+        let matchedURL = contents.first { url in
+            let stem = url.deletingPathExtension().lastPathComponent
+            let ext = url.pathExtension.lowercased()
+            return stem == "workflowCustomImage" && imageExtensions.contains(ext)
+        }
+
+        guard let targetURL = matchedURL else {
+            return nil
+        }
+
+        return NSImage(contentsOf: targetURL)
     }
 
     private func scanDirectory(_ directoryURL: URL, status: WorkflowStatus) -> [WorkflowItem] {
@@ -207,8 +288,16 @@ struct ContentView: View {
                 }
                 .disabled(viewModel.selection.isEmpty)
 
-                Button("ゴミ箱") {
+                Button("削除") {
                     viewModel.trashSelected()
+                }
+                .disabled(viewModel.selection.isEmpty)
+
+                Button("更新") {
+                    viewModel.updateSelected()
+                }
+                Button("編集") {
+                    viewModel.editSelected()
                 }
                 .disabled(viewModel.selection.isEmpty)
 
@@ -250,6 +339,9 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 360)
+        .onDisappear {
+            NSApplication.shared.terminate(nil)
+        }
     }
 }
 
